@@ -83,10 +83,24 @@ def index(request):
     return render(request, "index.html")
 
 
+def has_balanced_braces(lines):
+    depth = 0
+    for line in lines:
+        for char in line:
+            if char == "{":
+                depth += 1
+            elif char == "}":
+                depth -= 1
+                if depth < 0:
+                    return False
+    return depth == 0
+
+
 def validate(request):
     usedIds = set()
 
     completeEntry = ""
+    entryLines = []
     currentId = ""
     ids = []
     currentType = ""
@@ -102,6 +116,7 @@ def validate(request):
     counterNonUniqueId = 0
     counterWrongFieldNames = 0
     counterMissingCommas = 0
+    counterUnbalancedBraces = 0
 
     removePunctuationMap = dict((ord(char), None) for char in string.punctuation)
 
@@ -113,6 +128,7 @@ def validate(request):
         if line.startswith("@"):
             fields = []
             subproblems = []
+            entryLines = []
 
             currentId = line.split("{")[1].rstrip(",\n")
 
@@ -138,6 +154,10 @@ def validate(request):
             completeEntry += line + "<br />"
 
             if currentId in usedIds or not usedIds:
+                if not has_balanced_braces(entryLines):
+                    subproblems.append("unbalanced braces in field values")
+                    counterUnbalancedBraces += 1
+
                 for fieldName, requiredFieldsType in requiredFields.items():
                     if fieldName == currentType.lower():
                         # alises use a string to point at another set of fields
@@ -199,6 +219,7 @@ def validate(request):
         else:
             if line != "":
                 completeEntry += line + "<br />"
+                entryLines.append(line)
             if currentId in usedIds or not usedIds:
                 if "=" in line:
                     # BibLaTeX is not case sensitive
@@ -289,6 +310,7 @@ def validate(request):
         + counterWrongFieldNames
         + counterWrongTypes
         + counterNonUniqueId
+        + counterUnbalancedBraces
     )
 
     return render(
@@ -302,6 +324,7 @@ def validate(request):
             "counterWrongTypes": counterWrongTypes,
             "counterNonUniqueId": counterNonUniqueId,
             "counterWrongFieldNames": counterWrongFieldNames,
+            "counterUnbalancedBraces": counterUnbalancedBraces,
             "entriesCount": len(problems),
         },
     )
