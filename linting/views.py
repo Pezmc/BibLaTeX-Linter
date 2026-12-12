@@ -106,17 +106,21 @@ def validate(request):
     removePunctuationMap = dict((ord(char), None) for char in string.punctuation)
 
     file = request.POST["file"]
-    for (lineNumber, line) in enumerate(file.splitlines()):
-        line = line.strip("\n")
+    last_missing_comma_line = None
+    nonblank_line_number = 0
+    for line in file.splitlines():
+        if line.strip():
+            nonblank_line_number += 1
 
         # Staring a new entry
         if line.startswith("@"):
             fields = []
             subproblems = []
 
-            currentId = line.split("{")[1].rstrip(",\n")
+            header = line.rstrip()
+            currentId = header.split("{")[1].rstrip(",")
 
-            if line[-1] != ",":
+            if not header.endswith(","):
                 subproblems.append("missing comma at '@" + currentId + "' definition")
                 counterMissingCommas += 1
 
@@ -130,8 +134,8 @@ def validate(request):
 
         # Closing out the current entry
         elif line.startswith("}"):
-            # deactivating comma check also needs commenting these three lines above
-            if lastLine == lineNumber - 1:
+            # BibLaTeX allows a final field without a trailing comma.
+            if last_missing_comma_line == nonblank_line_number - 1:
                 subproblems = subproblems[:-1]
                 counterMissingCommas -= 1
 
@@ -272,14 +276,14 @@ def validate(request):
                     # break
 
                     # check for commas at end of line
-                    if line[-1] != ",":
+                    if not line.rstrip().endswith(","):
                         subproblems.append(
                             "missing comma at end of line, at '"
                             + field
                             + "' field definition."
                         )
                         counterMissingCommas += 1
-                        lastLine = lineNumber
+                        last_missing_comma_line = nonblank_line_number
 
                     ###############################################################
 
